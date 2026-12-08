@@ -1,0 +1,140 @@
+pipeline {
+    // Target your Ubuntu 24.04 EC2 agent that has Docker installed
+    agent {
+        label 'docker-agent'
+    }
+
+    environment {
+        // SonarQube Cloud Settings
+        SONAR_ORG        = '<YOUR_SONARCLOUD_ORG_KEY>'
+        SONAR_PROJECT    = 'flask-eks-ci-demo'
+
+        // Docker Hub Settings
+        DOCKERHUB_USER   = '<YOUR_DOCKERHUB_USERNAME>'
+        IMAGE_NAME       = "${DOCKERHUB_USER}/flask-eks-demo"
+        IMAGE_TAG        = "1.0.${env.BUILD_NUMBER}"
+
+        // Amazon EKS Settings
+        AWS_REGION       = 'ap-south-1'
+        EKS_CLUSTER_NAME = 'demo-eks-cluster'
+    }
+
+    stages {
+        stage('1. Python Lint & Unit Tests (Container)') {
+            agent {
+                docker {
+                    image 'python:3.12-slim'
+                    reuseNode true
+                }
+            }
+            steps {
+                echo "Running Python syntax check & Pytest inside python:3.12-slim..."
+                sh """
+                    pip install --no-cache-dir -r requirements.txt
+                    python -m py_compile app.py test_app.py
+                    pytest --junitxml=pytest-report.xml --cov=. --cov-report=xml:coverage.xml
+                """
+            }
+        }
+
+        stage('2. SonarQube Cloud Static Analysis (Container)') {
+            agent {
+                docker {
+                    image 'sonarsource/sonar-scanner-cli:latest'
+                    args '-u root'
+                    reuseNode true
+                }
+            }
+            steps {
+                echo 'Scanning Python source code & coverage.xml inside sonar-scanner-cli container...'
+                withSonarQubeEnv('SonarCloud') {
+                    sh """
+                        sonar-scanner \
+                          -Dsonar.organization=${SONAR_ORG} \
+                          -Dsonar.projectKey=${SONAR_PROJECT} \
+                          -Dsonar.sources=app.py \
+                          -Dsonar.tests=test_app.py \
+                          -Dsonar.python.version=3.12 \
+                          -Dsonar.python.coverage.reportPaths=coverage.xml
+                    """
+                }
+            }
+        }
+
+        stage('3. Quality Gate Verification') {
+            steps {
+                echo 'Waiting for SonarQube Cloud Quality Gate verdict...'
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('4. Build & Push Docker Image to Docker Hub') {
+            steps {
+                echo "Building and pushing ${IMAGE_NAME}:${IMAGE_TAG} to Docker Hub..."
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh """
+                        docker build -t ${IMAGE_NAME}:${IMAGE_TAG} -t ${IMAGE_NAME}:latest .
+                        echo "\$DOCKER_PASS" | docker login -u "\$DOCKER_USER" --password-stdin
+                        docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                        docker push ${IMAGE_NAME}:latest
+                        docker logout
+                    """
+                }
+            }
+        }
+
+        stage('5. Deploy to Amazon EKS (Containerized AWS CLI + kubectl)') {
+            agent {
+                docker {
+                    image 'amazon/aws-cli:latest'
+                    args '--entrypoint="" -u root'
+                    reuseNode true
+                }
+            }
+            steps {
+                echo "Deploying ${IMAGE_NAME}:${IMAGE_TAG} to Amazon EKS (${EKS_CLUSTER_NAME})..."
+                withCredentials([
+                    string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+                    string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+                ]) {
+                    sh """
+                        curl -sLO "https://dl.k8s.io/release/\$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+                        install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+
+                        export AWS_DEFAULT_REGION=${AWS_REGION}
+                        aws eks update-kubeconfig --name ${EKS_CLUSTER_NAME} --region ${AWS_REGION}
+
+                        sed -i "s|IMAGE_TAG_PLACEHOLDER|${IMAGE_TAG}|g" k8s/deployment.yaml
+
+                        kubectl apply -f k8s/deployment.yaml
+                        kubectl rollout status deployment/flask-demo-deployment --timeout=120s
+                        kubectl get pods -l app=flask-demo
+                        kubectl get svc flask-demo-service
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'pytest-report.xml'
+        }
+        success {
+            echo "Successfully deployed ${IMAGE_NAME}:${IMAGE_TAG} to Amazon EKS!"
+        }
+        failure {
+            echo 'Pipeline failed! Check Jenkins Console Output or SonarQube Quality Gate.'
+        }
+        cleanup {
+            sh "docker rmi ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest || true"
+            cleanWs()
+        }
+    }
+}
