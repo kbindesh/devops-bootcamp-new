@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Capstone Production App</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 40px auto;
+        max-width: 600px;
+        background: #f1f5f9;
+      }
+      .card {
+        background: white;
+        padding: 24px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      }
+      pre {
+        background: #0f172a;
+        color: #22c55e;
+        padding: 12px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>🚀 Capstone App Status</h1>
+      <pre id="result">Loading /api/records...</pre>
+    </div>
+    <script>
+      fetch("/api/records")
+        .then((r) => r.json())
+        .then(
+          (d) =>
+            (document.getElementById("result").textContent = JSON.stringify(
+              d,
+              null,
+              2,
+            )),
+        )
+        .catch(
+          (e) =>
+            (document.getElementById("result").textContent = "Failed: " + e),
+        );
+    </script>
+  </body>
+</html>

@@ -4,6 +4,19 @@ Welcome to the official repository for the **50-Hour DevOps Engineering Bootcamp
 
 ---
 
+## 🏗️ End-to-End Bootcamp Architecture
+
+Throughout this bootcamp, you will build, test, secure, deploy, and monitor an application across an integrated 8-stage DevOps pipeline:
+
+```text
+[01. Git & GitHub] ──► [02. Maven] ──► [03. SonarQube] ──► [04. Jenkins CI/CD]
+                                                                    │
+                                                                    ▼
+[08. Prometheus & Grafana] ◄── [07. Terraform] ◄── [06. Kubernetes] ◄── [05. Docker]
+```
+
+---
+
 ## 🛠️ Tech Stack Covered
 
 - **Operating System:** Linux (Amazon Linux/Ubuntu)

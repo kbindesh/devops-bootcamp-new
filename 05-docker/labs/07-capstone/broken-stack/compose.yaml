@@ -1,0 +1,38 @@
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      # BUG 1: Container port should be 80, not 8080
+      - "8080:8080"
+    depends_on:
+      - backend
+    networks:
+      - frontend-net
+
+  backend:
+    build: ./backend
+    environment:
+      # BUG 3a: DB_HOST cannot be localhost inside a separate container
+      DB_HOST: localhost
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: capstonepass
+      POSTGRES_DB: capstone
+    depends_on:
+      - db
+    # BUG 3b: Missing backend-net attachment
+    networks:
+      - frontend-net
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: capstonepass
+      POSTGRES_DB: capstone
+    # BUG 5: Missing named volume for /var/lib/postgresql/data
+    networks:
+      - backend-net
+
+networks:
+  frontend-net:
+  backend-net:

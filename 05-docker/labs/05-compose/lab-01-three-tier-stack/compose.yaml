@@ -1,0 +1,42 @@
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - backend
+    networks:
+      - frontend-net
+
+  backend:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # TODO 1: Wait until 'db' is healthy (condition: service_healthy) before starting backend
+    depends_on:
+      - db
+    # TODO 2: Attach backend to BOTH 'frontend-net' and 'backend-net'
+    networks:
+      - frontend-net
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # TODO 3: Mount the named volume 'db-data' to /var/lib/postgresql/data
+    volumes: []
+    # TODO 4: Add a healthcheck using pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+    networks:
+      - backend-net
+
+# TODO 5: Declare the named volume 'db-data'
+volumes: {}
+
+networks:
+  frontend-net:
+  backend-net:

@@ -1,142 +1,116 @@
-# 🐳 Docker | Docker Engine | Docker Hub | Docker Compose
+# 🐳 Module 05: Docker & Containerization
 
-This module contains all the Docker lab exercises, sample applications, and setup scripts required to master Docker fundamentals, image optimization, persistent storage, container networking, and multi-container orchestration with Docker Compose on **AWS EC2 (Ubuntu 24.04 LTS)**.
-
----
-
-## 📋 Table of Contents
-
-- [Course Overview & Schedule](#-course-overview--schedule)
-- [Prerequisites](#-prerequisites)
-- [Environment Setup (AWS EC2 Ubuntu 24.04)](#-environment-setup-aws-ec2-ubuntu-2404)
-- [Repository Structure](#-repository-structure)
-- [Lab Modules Breakdown](#-lab-modules-breakdown)
-- [Cleanup & Troubleshooting](#-cleanup--troubleshooting)
+Welcome to the **Docker** module of the DevOps Bootcamp! Over the next **7 hours**, you will provision Docker Engine on an **Amazon EC2 Ubuntu 24.04 LTS** instance and progress through building, persisting, networking, orchestrating, and hardening multi-container applications.
 
 ---
 
-## ⏱️ Course Overview & Schedule
+## 📋 EC2 Host Prerequisites
 
-This intensive 8-hour workshop is divided into **5 hands-on modules**, dedicating focused time to core container mechanics, storage, networking, and a multi-container capstone project.
+Before starting the labs, ensure your AWS environment is configured as follows:
 
-| Time Block    | Module                                                                   | Focus Area               | Key Hands-On Deliverables                                                                          |
-| :------------ | :----------------------------------------------------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------- |
-| **Hours 1–2** | [`module-01-basics-and-cli`](./module-01-basics-and-cli)                 | **Containers & CLI**     | Lifecycle management, `exec`, `logs`, `inspect`, resource limits, and debugging broken containers. |
-| **Hours 3–4** | [`module-02-dockerfiles-and-images`](./module-02-dockerfiles-and-images) | **Images & Dockerfiles** | Layer caching, multi-stage builds (Go/Python), Docker Hub publishing, and non-root security.       |
-| **Hour 5**    | [`module-03-docker-storage`](./module-03-docker-storage)                 | **Docker Storage**       | Bind mounts for live dev, named volumes for PostgreSQL, and `tmpfs` for runtime secrets.           |
-| **Hour 6**    | [`module-04-docker-networking`](./module-04-docker-networking)           | **Docker Networking**    | Custom bridge networks, embedded DNS discovery, and frontend/backend network isolation.            |
-| **Hours 7–8** | [`module-05-docker-compose`](./module-05-docker-compose)                 | **Docker Compose**       | Orchestrating and scaling a 3-tier app (Nginx + Node.js + Postgres) with healthchecks.             |
+- **Cloud Instance:** Amazon EC2 running **Ubuntu Server 24.04 LTS (Noble Numbat)** (`t3.small` or `t3.medium`, 20 GB gp2 EBS root volume)
+- **EC2 Security Group Inbound Rules:**
+  - `SSH` — TCP `22` (Source: Your IP)
+  - `Custom TCP` — TCP `8080`, `8081`, `5000` (Source: `0.0.0.0/0` for testing containerized web services)
+- **SSH Client:** Terminal, PowerShell, or VS Code Remote-SSH
+- **Docker Hub Account:** Optional (used in Section `02-images` to push tagged images)
 
----
+### ⚡ Quick Start (Sparse Checkout on EC2)
 
-## ✅ Prerequisites
-
-Before starting the labs, ensure you have:
-
-1. **AWS Account:** Ability to launch an EC2 instance (`t3.small` or `t3.medium` recommended, minimum `20 GB` EBS gp3 storage).
-2. **Docker Hub Account:** Free account at [https://docker.com](https://docker.com) for pulling base images and pushing custom builds.
-3. **SSH Client:** Terminal access to connect to your EC2 instance.
-
----
-
-## 🚀 Environment Setup (AWS EC2 Ubuntu 24.04)
-
-### Step 1: Configure EC2 Security Group
-
-Ensure your EC2 Security Group allows the following **Inbound Rules**:
-
-| Type                  | Protocol | Port Range        | Source           | Purpose                                  |
-| :-------------------- | :------- | :---------------- | :--------------- | :--------------------------------------- |
-| **SSH**               | TCP      | `22`              | My IP            | Terminal access to EC2                   |
-| **HTTP / Custom TCP** | TCP      | `80`, `8080–8090` | Anywhere / My IP | Accessing containerized web applications |
-
-### Step 2: Install Docker Engine & Compose
-
-SSH into your Ubuntu 24.04 EC2 instance, clone this repository, and run the setup script:
+SSH into your Ubuntu 24.04 EC2 host and pull **only** the `05-docker` module from the bootcamp monorepo:
 
 ```bash
-git clone https://github.com<your-username>/docker-8hr-bootcamp.git
-cd docker-8hr-bootcamp
-chmod +x setup-scripts/ec2-docker-setup.sh
-./setup-scripts/ec2-docker-setup.sh
+git clone --filter=blob:none --sparse https://github.com/kbindesh/devops-bootcamp.git
+cd devops-bootcamp
+git sparse-checkout set 05-docker
+cd 05-docker
+chmod +x scripts/*.sh capstone/*.sh
 ```
 
-> **Note:** Log out and log back into your SSH session after running the script so your `ubuntu` user picks up the new `docker` group permissions.
-
-### Step 3: Verify Installation
-
-Run the following commands to verify Docker Engine and Docker Compose are working:
-
-```bash
-docker --version
-docker compose version
-docker run --rm hello-world
-```
+Begin with **[01-setup-and-basics](./01-setup-and-basics)** to install Docker Engine, or run `./scripts/check-prereqs.sh` if Docker is already installed.
 
 ---
 
-## 📂 Repository Structure
+## ⏱️ Lab Schedule & Section Index
+
+| Hour       | Section Directory                                        | Labs Included                                                     | Key Concepts Covered                                                                                                  |
+| :--------- | :------------------------------------------------------- | :---------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Hour 1** | [`01-setup-and-basics`](./01-setup-and-basics)           | `lab-01-install-ubuntu24`<br>`lab-02-container-lifecycle`         | Official Docker APT setup on Ubuntu 24.04, `docker` group permissions, `run`, `exec`, `logs`, `inspect`, port mapping |
+| **Hour 2** | [`02-images`](./02-images)                               | `lab-01-first-dockerfile`<br>`lab-02-layer-caching-registry`      | `Dockerfile` instructions, `.dockerignore`, optimizing build cache layers, tagging & pushing to Docker Hub            |
+| **Hour 3** | [`03-storage`](./03-storage)                             | `lab-01-named-volumes`<br>`lab-02-bind-mounts`                    | Ephemeral container filesystems, PostgreSQL data persistence via named volumes, live host bind mounts (`:ro`)         |
+| **Hour 4** | [`04-networking`](./04-networking)                       | `lab-01-bridge-dns`<br>`lab-02-network-isolation`                 | Default vs. user-defined bridge networks, embedded container DNS, frontend/backend network isolation                  |
+| **Hour 5** | [`05-compose`](./05-compose)                             | `lab-01-three-tier-stack`                                         | Declarative 3-tier stack (`compose.yaml`), `depends_on`, healthchecks, `.env` injection                               |
+| **Hour 6** | [`06-optimization-security`](./06-optimization-security) | `lab-01-multistage-builds`<br>`lab-02-nonroot-vulnerability-scan` | Multi-stage builds, Alpine/minimal base images, non-root `USER`, CVE scanning with Docker Scout/Trivy                 |
+| **Hour 7** | [`capstone`](./capstone)                                 | `broken-stack`                                                    | End-to-end troubleshooting of a broken multi-container stack (ports, volumes, DNS, and root permissions)              |
+
+---
+
+## 🗂️ Module Directory Structure
 
 ```text
-docker/
-├── README.md                          # Course guide & setup instructions
-├── setup-scripts/                     # EC2 provisioning & lab cleanup utilities
-├── module-01-basics-and-cli/          # Hours 1–2: Container lifecycle & debugging
-├── module-02-dockerfiles-and-images/  # Hours 3–4: Image optimization & security
-├── module-03-docker-storage/          # Hour 5: Volumes, bind mounts, & tmpfs
-├── module-04-docker-networking/       # Hour 6: Bridge networks, DNS, & isolation
-└── module-05-docker-compose/          # Hours 7–8: Multi-container 3-tier stack
+05-docker/
+├── README.md
+├── scripts/
+│   ├── install-docker-ubuntu24.sh            # Official Docker CE + Compose v2 installer for Ubuntu 24.04
+│   ├── check-prereqs.sh                      # Verifies Docker daemon, non-root group, and EC2 ports
+│   └── reset-env.sh                          # Cleans up containers, networks, and volumes between sections
+├── 01-setup-and-basics/                      # Hour 1: EC2 setup & container lifecycle basics
+│   ├── lab-01-install-ubuntu24/
+│   └── lab-02-container-lifecycle/
+├── 02-images/                                # Hour 2: Building, caching, and distributing images
+│   ├── lab-01-first-dockerfile/
+│   └── lab-02-layer-caching-registry/
+├── 03-storage/                               # Hour 3: Persistent data & local development mounts
+│   ├── lab-01-named-volumes/
+│   └── lab-02-bind-mounts/
+├── 04-networking/                            # Hour 4: Container communication & isolation
+│   ├── lab-01-bridge-dns/
+│   └── lab-02-network-isolation/
+├── 05-compose/                               # Hour 5: Declarative multi-container stacks
+│   └── lab-01-three-tier-stack/
+├── 06-optimization-security/                 # Hour 6: Hardening & slimming production images
+│   ├── lab-01-multistage-builds/
+│   └── lab-02-nonroot-vulnerability-scan/
+└── capstone/                                 # Hour 7: End-to-end troubleshooting challenge
+    ├── broken-stack/
+    ├── validate-capstone.sh
+    └── README.md
 ```
 
 ---
 
-## 🧪 Lab Modules Breakdown
+## 🧹 Resetting Your Environment Between Sections
 
-### 🔹 Module 01: Docker Basics & CLI (Hours 1–2)
-
-- Pull and run official images (`nginx`, `alpine`, `ubuntu`) in foreground and detached modes.
-- Inspect container processes, logs, resource usage (`docker stats`), and JSON metadata (`docker inspect`).
-- Apply CPU and memory limits (`--memory`, `--cpus`).
-- **Challenge:** Diagnose and fix a crashing container in `module-01-basics-and-cli/troubleshooting-exercise`.
-
-### 🔹 Module 02: Dockerfiles & Image Optimization (Hours 3–4)
-
-- Understand union filesystems, image layers, and build-cache invalidation.
-- Compare a ~800MB standard build against a **~15MB multi-stage Go binary image**.
-- Tag and push custom images to your Docker Hub registry.
-- Harden containers using `USER` (non-root), `.dockerignore`, and minimal base images.
-
-### 🔹 Module 03: Docker Storage (Hour 5)
-
-- **Bind Mounts:** Live-reload local HTML/code changes inside an Nginx container.
-- **Named Volumes:** Persist PostgreSQL database records across container removal and recreation, plus volume backup/restore workflows.
-- **`tmpfs` Mounts:** Store sensitive runtime tokens in host RAM so they are never written to disk.
-
-### 🔹 Module 04: Docker Networking (Hour 6)
-
-- Contrast the default `bridge` network with user-defined bridge networks (automatic DNS resolution by container name).
-- Connect a Python API container to a Redis container using service hostnames.
-- Isolate a database tier on an internal network unreachable from the public frontend container.
-- Debug network connectivity and port bindings using a `nicolaka/netshoot` sidecar container.
-
-### 🔹 Module 05: Docker Compose (Hours 7–8)
-
-- Translate complex `docker run` commands into a declarative `docker-compose.yml`.
-- Orchestrate an **Nginx reverse proxy**, **Node.js backend**, and **PostgreSQL database** with `depends_on` and custom `healthcheck` probes.
-- Manage environment variables cleanly with `.env` files and scale stateless backend replicas.
-
----
-
-## 🧹 Cleanup & Troubleshooting
-
-To reset your environment between modules and reclaim disk space on your EC2 instance, run:
+Run the cleanup script between lab sections to prevent port conflicts or leftover volumes:
 
 ```bash
-chmod +x setup-scripts/cleanup-env.sh
-./setup-scripts/cleanup-env.sh
+./scripts/reset-env.sh
 ```
 
-**Common Issues:**
+> ⚠️ **Warning:** `reset-env.sh` stops all running containers and removes unused images, networks, and volumes. Run this only on your dedicated training EC2 host.
 
-- **`permission denied while trying to connect to the Docker daemon socket`**: Ensure your user is in the `docker` group (`sudo usermod -aG docker $USER`) and restart your SSH session.
-- **EC2 Disk Full during image builds**: Run `docker system prune -af --volumes` to clear unused build cache, stopped containers, and dangling images.
+---
+
+## 🛠️ Essential Docker CLI Reference
+
+| Action                                                           | Command                                     |
+| :--------------------------------------------------------------- | :------------------------------------------ |
+| Run container in background with port mapping                    | `docker run -d --name web -p 8080:80 nginx` |
+| Open an interactive shell inside a running container             | `docker exec -it web sh`                    |
+| Stream container logs                                            | `docker logs -f web`                        |
+| Inspect container IP, mounts, and network config                 | `docker inspect web`                        |
+| Build an image from current directory                            | `docker build -t myapp:1.0 .`               |
+| Start a Compose stack in detached mode                           | `docker compose up -d --build`              |
+| Tear down a Compose stack and remove volumes                     | `docker compose down -v`                    |
+| Remove all stopped containers, unused networks & dangling images | `docker system prune -f`                    |
+
+---
+
+## 🎯 Capstone Acceptance Criteria
+
+During **Hour 7 (`capstone/`)**, you will diagnose and repair a broken 3-tier application on your EC2 instance. Your solution is complete when:
+
+1. All services start cleanly via `docker compose up -d`.
+2. Application containers execute as a **non-root user**.
+3. Database records persist across `docker compose down` and `docker compose up -d`.
+4. Running `./capstone/validate-capstone.sh` passes all automated checks.

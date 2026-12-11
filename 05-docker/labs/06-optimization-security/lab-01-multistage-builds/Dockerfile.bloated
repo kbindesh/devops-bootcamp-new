@@ -1,0 +1,9 @@
+FROM gcc:14
+
+WORKDIR /src
+COPY app/server.c .
+
+RUN gcc -O2 -o /app/server server.c
+
+EXPOSE 8080
+CMD ["/app/server"]
