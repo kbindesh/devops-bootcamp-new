@@ -1,0 +1,20 @@
+# Reference output for Part ## after running kubectl run web-pod --image=nginx:1.25-alpine --port=80 --labels="app=frontend,env=dev" --dry-run=client -o yaml > web-pod.yaml
+
+apiVersion: v1
+kind: Pod
+metadata:
+  creationTimestamp: null
+  labels:
+    app: frontend
+    env: dev
+  name: web-pod
+spec:
+  containers:
+    - image: nginx:1.25-alpine
+      name: web-pod
+      ports:
+        - containerPort: 80
+      resources: {}
+  dnsPolicy: ClusterFirst
+  restartPolicy: Always
+status: {}

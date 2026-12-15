@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-image
+  labels:
+    scenario: image-pull-error
+spec:
+  containers:
+    - name: web
+      image: nginx:99.99-nonexistent
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-command
+  labels:
+    scenario: crash-loop-backoff
+spec:
+  containers:
+    - name: worker
+      image: busybox:1.36
+      command: ["/bin/sh", "-c", "exit 1"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-resources
+  labels:
+    scenario: unschedulable-pending
+spec:
+  containers:
+    - name: heavy-app
+      image: nginx:1.25-alpine
+      resources:
+        requests:
+          cpu: "64"
+          memory: "256Gi"
