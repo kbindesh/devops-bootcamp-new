@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kv-headless
+  namespace: lab-stateful
+  labels:
+    app: kv
+spec:
+  clusterIP: None
+  selector:
+    app: kv
+  ports:
+    - name: peer
+      port: 8080
+      targetPort: 8080

@@ -59,7 +59,7 @@ sudo ufw allow from 10.43.0.0/16 to any
 Run the official K3s installation script. Passing `--write-kubeconfig-mode 644` ensures non-root users can read the generated `kubeconfig` file.
 
 ```bash
-curl -sfL https://k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644" sh -
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644" sh -
 ```
 
 Verify that the K3s systemd service is active and running:
@@ -79,7 +79,7 @@ K3s bundles `kubectl` and writes cluster credentials to `/etc/rancher/k3s/k3s.ya
 ```bash
 mkdir -p ~/.kube
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
-sudo chown (id -u):(id -g) ~/.kube/config
+sudo chown $(id -u):$(id -g) ~/.kube/config
 chmod 600 ~/.kube/config
 ```
 

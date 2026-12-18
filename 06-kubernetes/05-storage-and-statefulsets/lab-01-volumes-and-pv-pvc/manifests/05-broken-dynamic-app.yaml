@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dynamic-data-pvc
+  namespace: lab-storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp3
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stateful-web
+  namespace: lab-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stateful-web
+  template:
+    metadata:
+      labels:
+        app: stateful-web
+    spec:
+      containers:
+        - name: app
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              echo "dynamic-ok" > /data/status.txt
+              sleep 3600
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: app-data
+              mountPath: /data
+      volumes:
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: dynamic-pvc-missing
+
+# This starter manifest plants four realistic defects you hit on K3s: a non-existent StorageClass, a mismatched claimName, missing strategy.type: Recreate on a ReadWriteOnce Deployment, and a missing fsGroup / runAsNonRoot setup.

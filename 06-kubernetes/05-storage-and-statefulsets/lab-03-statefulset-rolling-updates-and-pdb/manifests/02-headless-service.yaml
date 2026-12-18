@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache-headless
+  namespace: lab-rollout
+  labels:
+    app: cache
+spec:
+  clusterIP: None
+  selector:
+    app: cache
+  ports:
+    - name: peer
+      port: 8080
+      targetPort: 8080

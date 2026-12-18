@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payment-processor
+spec:
+  tolerations:
+    - key: "dedicated"
+      operator: "Equal"
+      value: "payments"
+      effect: "NoSchedule"
+  containers:
+    - name: processor
+      image: nginx:1.25-alpine

@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: audit-pod
+  namespace: lab-storage
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 2000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: writer
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          echo "persisted-ok" >> /var/log/audit/marker.txt
+          echo "scratch-ok" > /tmp/scratch/cache.txt
+          sleep 3600
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 25m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+        - name: audit-vol
+          mountPath: /var/log/audit
+        - name: scratch-vol
+          mountPath: /tmp/scratch
+  volumes:
+    - name: audit-vol
+      persistentVolumeClaim:
+        claimName: audit-pvc
+    - name: scratch-vol
+      emptyDir:
+        sizeLimit: 64Mi

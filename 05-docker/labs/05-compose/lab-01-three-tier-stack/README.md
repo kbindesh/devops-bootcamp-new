@@ -16,6 +16,14 @@
 
 ---
 
+## Prerequisites
+
+1. Docker Engine with Buildx 0.18 or above
+2. Docker Compose (v2)
+3. Git
+
+---
+
 ## Step 1: Configure Environment Variables (`.env`)
 
 Navigate to the lab directory and create your `.env` file from `.env.example`:

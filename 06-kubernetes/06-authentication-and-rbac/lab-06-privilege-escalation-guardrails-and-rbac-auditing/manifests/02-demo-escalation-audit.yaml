@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: safe-editor
+  namespace: prod-apps
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: safe-editor-role
+  namespace: prod-apps
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles"]
+    verbs: ["get", "list", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: safe-editor-binding
+  namespace: prod-apps
+subjects:
+  - kind: ServiceAccount
+    name: safe-editor
+    namespace: prod-apps
+roleRef:
+  kind: Role
+  name: safe-editor-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: risky-helper
+  namespace: prod-apps
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: risky-impersonator
+rules:
+  - apiGroups: [""]
+    resources: ["groups"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: risky-impersonator-binding
+subjects:
+  - kind: ServiceAccount
+    name: risky-helper
+    namespace: prod-apps
+roleRef:
+  kind: ClusterRole
+  name: risky-impersonator
+  apiGroup: rbac.authorization.k8s.io

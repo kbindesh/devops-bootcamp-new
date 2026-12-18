@@ -1,0 +1,43 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: store-gateway
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: web
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: store-canary-route
+spec:
+  parentRefs:
+    - name: store-gateway
+      sectionName: web
+  hostnames:
+    - "gateway.shop.local"
+  rules:
+    - matches:
+        - headers:
+            - name: X-Canary
+              value: "true"
+      backendRefs:
+        - name: store-v2-svc
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: store-v1-svc
+          port: 80
+          weight: 80
+        - name: store-v2-svc
+          port: 80
+          weight: 20

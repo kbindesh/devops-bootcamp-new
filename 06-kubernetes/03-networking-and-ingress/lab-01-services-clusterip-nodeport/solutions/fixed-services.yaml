@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+      tier: api
+  template:
+    metadata:
+      labels:
+        app: catalog
+        tier: api
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25-alpine
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-broken-selector
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog
+    tier: api
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-broken-port
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog
+    tier: api
+  ports:
+    - port: 80
+      targetPort: 80

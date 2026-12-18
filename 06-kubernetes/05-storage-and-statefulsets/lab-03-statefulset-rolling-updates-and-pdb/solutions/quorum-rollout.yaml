@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: quorum-headless
+  namespace: lab-rollout
+spec:
+  clusterIP: None
+  selector:
+    app: quorum
+  ports:
+    - name: peer
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: quorum
+  namespace: lab-rollout
+spec:
+  serviceName: quorum-headless
+  replicas: 3
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      partition: 0
+  selector:
+    matchLabels:
+      app: quorum
+  template:
+    metadata:
+      labels:
+        app: quorum
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: quorum
+          image: busybox:1.36
+          env:
+            - name: APP_VERSION
+              value: "v2"
+          command:
+            - sh
+            - -c
+            - |
+              echo "${APP_VERSION}" > /var/lib/quorum/version.txt
+              sleep 3600
+          ports:
+            - name: peer
+              containerPort: 8080
+          readinessProbe:
+            exec:
+              command: ["test", "-s", "/var/lib/quorum/version.txt"]
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: quorum-data
+              mountPath: /var/lib/quorum
+  volumeClaimTemplates:
+    - metadata:
+        name: quorum-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 128Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: quorum-pdb
+  namespace: lab-rollout
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: quorum
