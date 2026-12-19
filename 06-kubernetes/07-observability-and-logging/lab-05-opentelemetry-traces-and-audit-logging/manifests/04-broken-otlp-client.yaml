@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-edge
+  namespace: otel-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-edge
+  template:
+    metadata:
+      labels:
+        app: orders-edge
+    spec:
+      containers:
+        - name: edge
+          image: python:3.12-alpine
+          env:
+            - name: OTLP_TRACES_URL
+              value: http://otel-collector:4317/wrong-path
+            - name: PROPAGATE_TRACEPARENT
+              value: "false"
+            - name: BACKEND_URL
+              value: http://backend:8080/work
+          command:
+            - sh
+            - -c
+            - |
+              cat <<'EOF' > /tmp/orders_edge.py
+              import json, os, secrets, time, urllib.request
+
+              OTLP_URL = os.environ["OTLP_TRACES_URL"]
+              PROPAGATE = os.environ.get("PROPAGATE_TRACEPARENT", "false").lower() == "true"
+              BACKEND_URL = os.environ["BACKEND_URL"]
+
+              while True:
+                  trace_id = secrets.token_hex(16)
+                  span_id = secrets.token_hex(8)
+                  headers = {"X-Caller": "orders-edge"}
+                  if PROPAGATE:
+                      headers["traceparent"] = f"00-{trace_id}-{span_id}-01"
+                  start_ns = time.time_ns()
+                  try:
+                      req = urllib.request.Request(BACKEND_URL, headers=headers)
+                      with urllib.request.urlopen(req, timeout=3) as resp:
+                          downstream_trace = resp.read().decode().strip()
+                      end_ns = time.time_ns()
+                      payload = {
+                          "resourceSpans": [{
+                              "resource": {
+                                  "attributes": [
+                                      {"key": "service.name", "value": {"stringValue": "orders-edge"}}
+                                  ]
+                              },
+                              "scopeSpans": [{
+                                  "scope": {"name": "otel-lab"},
+                                  "spans": [{
+                                      "traceId": trace_id,
+                                      "spanId": span_id,
+                                      "name": "POST /orders",
+                                      "kind": 3,
+                                      "startTimeUnixNano": str(start_ns),
+                                      "endTimeUnixNano": str(end_ns),
+                                  }]
+                              }]
+                          }]
+                      }
+                      otlp_req = urllib.request.Request(
+                          OTLP_URL,
+                          data=json.dumps(payload).encode(),
+                          headers={"Content-Type": "application/json"},
+                          method="POST",
+                      )
+                      with urllib.request.urlopen(otlp_req, timeout=3):
+                          pass
+                      print(
+                          f"exported=true trace_id={trace_id} downstream_trace={downstream_trace} propagated={str(trace_id == downstream_trace).lower()}",
+                          flush=True,
+                      )
+                  except Exception as exc:
+                      print(f"exported=false error={exc}", flush=True)
+                  time.sleep(4)
+              EOF
+              exec python3 /tmp/orders_edge.py
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

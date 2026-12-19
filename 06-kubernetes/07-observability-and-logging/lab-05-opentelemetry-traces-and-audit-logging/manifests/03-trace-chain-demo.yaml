@@ -1,0 +1,204 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: otel-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: python:3.12-alpine
+          env:
+            - name: OTLP_TRACES_URL
+              value: http://otel-collector:4318/v1/traces
+          command:
+            - sh
+            - -c
+            - |
+              cat <<'EOF' > /tmp/backend.py
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+              import json, os, secrets, time, urllib.request
+
+              OTLP_URL = os.environ["OTLP_TRACES_URL"]
+
+              def export_span(trace_id, span_id, parent_id, caller):
+                  now_ns = time.time_ns()
+                  payload = {
+                      "resourceSpans": [{
+                          "resource": {
+                              "attributes": [
+                                  {"key": "service.name", "value": {"stringValue": "backend-demo"}}
+                              ]
+                          },
+                          "scopeSpans": [{
+                              "scope": {"name": "otel-lab"},
+                              "spans": [{
+                                  "traceId": trace_id,
+                                  "spanId": span_id,
+                                  "parentSpanId": parent_id,
+                                  "name": "GET /work",
+                                  "kind": 2,
+                                  "startTimeUnixNano": str(now_ns - 5_000_000),
+                                  "endTimeUnixNano": str(now_ns),
+                                  "attributes": [
+                                      {"key": "caller.service", "value": {"stringValue": caller}}
+                                  ]
+                              }]
+                          }]
+                      }]
+                  }
+                  req = urllib.request.Request(
+                      OTLP_URL,
+                      data=json.dumps(payload).encode(),
+                      headers={"Content-Type": "application/json"},
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(req, timeout=3):
+                      pass
+
+              class Handler(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path != "/work":
+                          self.send_response(404)
+                          self.end_headers()
+                          return
+                      tp = self.headers.get("traceparent", "")
+                      parts = tp.split("-")
+                      if len(parts) == 4 and len(parts[1]) == 32 and len(parts[2]) == 16:
+                          trace_id, parent_id = parts[1], parts[2]
+                      else:
+                          trace_id, parent_id = secrets.token_hex(16), ""
+                      caller = self.headers.get("X-Caller", "unknown")
+                      span_id = secrets.token_hex(8)
+                      try:
+                          export_span(trace_id, span_id, parent_id, caller)
+                      except Exception as exc:
+                          print(f"export_error={exc}", flush=True)
+                      self.send_response(200)
+                      self.end_headers()
+                      self.wfile.write(f"{trace_id}\n".encode())
+
+                  def log_message(self, format, *args):
+                      return
+
+              HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+              EOF
+              exec python3 /tmp/backend.py
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: otel-lab
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: otel-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: python:3.12-alpine
+          env:
+            - name: OTLP_TRACES_URL
+              value: http://otel-collector:4318/v1/traces
+            - name: BACKEND_URL
+              value: http://backend:8080/work
+          command:
+            - sh
+            - -c
+            - |
+              cat <<'EOF' > /tmp/frontend.py
+              import json, os, secrets, time, urllib.request
+
+              OTLP_URL = os.environ["OTLP_TRACES_URL"]
+              BACKEND_URL = os.environ["BACKEND_URL"]
+
+              while True:
+                  trace_id = secrets.token_hex(16)
+                  span_id = secrets.token_hex(8)
+                  traceparent = f"00-{trace_id}-{span_id}-01"
+                  start_ns = time.time_ns()
+                  try:
+                      req = urllib.request.Request(
+                          BACKEND_URL,
+                          headers={"traceparent": traceparent, "X-Caller": "frontend-demo"},
+                      )
+                      with urllib.request.urlopen(req, timeout=3):
+                          pass
+                      end_ns = time.time_ns()
+                      payload = {
+                          "resourceSpans": [{
+                              "resource": {
+                                  "attributes": [
+                                      {"key": "service.name", "value": {"stringValue": "frontend-demo"}}
+                                  ]
+                              },
+                              "scopeSpans": [{
+                                  "scope": {"name": "otel-lab"},
+                                  "spans": [{
+                                      "traceId": trace_id,
+                                      "spanId": span_id,
+                                      "name": "GET /checkout",
+                                      "kind": 3,
+                                      "startTimeUnixNano": str(start_ns),
+                                      "endTimeUnixNano": str(end_ns),
+                                  }]
+                              }]
+                          }]
+                      }
+                      otlp_req = urllib.request.Request(
+                          OTLP_URL,
+                          data=json.dumps(payload).encode(),
+                          headers={"Content-Type": "application/json"},
+                          method="POST",
+                      )
+                      with urllib.request.urlopen(otlp_req, timeout=3):
+                          pass
+                  except Exception as exc:
+                      print(f"frontend_error={exc}", flush=True)
+                  time.sleep(5)
+              EOF
+              exec python3 /tmp/frontend.py
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

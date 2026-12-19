@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: json-api
+  namespace: ship-lab
+  labels:
+    app: json-api
+spec:
+  restartPolicy: Always
+  containers:
+    - name: api
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          seq=1
+          while true; do
+            ts="$(date -Iseconds)"
+            printf '{"ts":"%s","level":"INFO","service":"json-api","event":"http_request","seq":%d,"latency_ms":12}\n' "$ts" "$seq"
+            seq=$((seq + 1))
+            sleep 3
+          done
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 32Mi

@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-burst-demo
+  namespace: obs-lab
+  labels:
+    app: cpu-burst-demo
+spec:
+  restartPolicy: Always
+  containers:
+    - name: spinner
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          while true; do
+            i=0
+            while [ "$i" -lt 25000 ]; do
+              i=$((i + 1))
+            done
+            sleep 0.2
+          done
+      resources:
+        requests:
+          cpu: 50m
+          memory: 16Mi
+        limits:
+          cpu: 150m
+          memory: 32Mi

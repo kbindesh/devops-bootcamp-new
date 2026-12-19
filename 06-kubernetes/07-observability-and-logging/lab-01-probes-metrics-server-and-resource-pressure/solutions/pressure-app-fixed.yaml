@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pressure-app
+  namespace: obs-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pressure-app
+  template:
+    metadata:
+      labels:
+        app: pressure-app
+    spec:
+      containers:
+        - name: app
+          image: python:3.12-alpine
+          command:
+            - sh
+            - -c
+            - |
+              cat <<'EOF' > /tmp/app.py
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+
+              # Hold 64 MiB resident in memory to simulate an in-memory cache.
+              CACHE = bytearray(64 * 1024 * 1024)
+
+              class Handler(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path in ("/ready", "/live"):
+                          self.send_response(200)
+                          self.end_headers()
+                          self.wfile.write(f"ok {len(CACHE)}\n".encode())
+                      else:
+                          self.send_response(404)
+                          self.end_headers()
+
+                  def log_message(self, format, *args):
+                      return
+
+              HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+              EOF
+              exec python3 /tmp/app.py
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3

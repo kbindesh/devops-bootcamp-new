@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: probed-web
+  namespace: obs-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: probed-web
+  template:
+    metadata:
+      labels:
+        app: probed-web
+    spec:
+      containers:
+        - name: web
+          image: python:3.12-alpine
+          command:
+            - sh
+            - -c
+            - |
+              cat <<'EOF' > /tmp/server.py
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+              import time
+
+              START = time.time()
+
+              class Handler(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path == "/startup":
+                          code = 200 if (time.time() - START) >= 4 else 503
+                      elif self.path in ("/ready", "/healthz"):
+                          code = 200
+                      else:
+                          code = 404
+                      self.send_response(code)
+                      self.end_headers()
+                      self.wfile.write(b"ok\n" if code == 200 else b"not-ready\n")
+
+                  def log_message(self, format, *args):
+                      return
+
+              HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+              EOF
+              exec python3 /tmp/server.py
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 96Mi
+          startupProbe:
+            httpGet:
+              path: /startup
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: probed-web
+  namespace: obs-lab
+spec:
+  selector:
+    app: probed-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

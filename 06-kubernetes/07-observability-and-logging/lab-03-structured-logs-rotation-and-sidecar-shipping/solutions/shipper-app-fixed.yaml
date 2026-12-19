@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipper-app
+  namespace: ship-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shipper-app
+  template:
+    metadata:
+      labels:
+        app: shipper-app
+    spec:
+      volumes:
+        - name: log-buffer
+          emptyDir:
+            sizeLimit: 16Mi
+      containers:
+        - name: app
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /var/log/service
+              seq=1
+              while true; do
+                ts="$(date -Iseconds)"
+                printf '{"ts":"%s","level":"INFO","service":"shipper-app","status":"shipped","seq":%d}\n' "$ts" "$seq" >> /var/log/service/events.log
+                size="$(wc -c < /var/log/service/events.log)"
+                if [ "$size" -ge 4096 ]; then
+                  mv -f /var/log/service/events.log /var/log/service/events.log.1
+                  : > /var/log/service/events.log
+                fi
+                seq=$((seq + 1))
+                sleep 2
+              done
+          volumeMounts:
+            - name: log-buffer
+              mountPath: /var/log/service
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+        - name: shipper
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              while [ ! -f /var/log/service/events.log ]; do sleep 1; done
+              exec tail -n +1 -F /var/log/service/events.log
+          volumeMounts:
+            - name: log-buffer
+              mountPath: /var/log/service
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi

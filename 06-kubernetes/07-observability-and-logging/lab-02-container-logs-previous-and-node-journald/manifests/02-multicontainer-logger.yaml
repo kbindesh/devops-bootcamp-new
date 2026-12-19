@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: multi-logger
+  namespace: logs-lab
+  labels:
+    app: multi-logger
+spec:
+  restartPolicy: Always
+  containers:
+    - name: api
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          n=1
+          while true; do
+            echo "$(date -Iseconds) component=api level=INFO msg=handled-request seq=${n}"
+            n=$((n + 1))
+            sleep 3
+          done
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 32Mi
+    - name: worker
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          n=1
+          while true; do
+            echo "$(date -Iseconds) component=worker level=INFO msg=processed-job job=${n}"
+            n=$((n + 1))
+            sleep 4
+          done
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 32Mi

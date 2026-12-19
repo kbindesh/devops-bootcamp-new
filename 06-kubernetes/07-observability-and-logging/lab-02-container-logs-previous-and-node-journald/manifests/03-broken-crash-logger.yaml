@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crash-logger
+  namespace: logs-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crash-logger
+  template:
+    metadata:
+      labels:
+        app: crash-logger
+    spec:
+      containers:
+        - name: logger
+          image: busybox:1.36
+          env:
+            - name: APP_ENV
+              value: dev
+            - name: LOG_TARGET
+              value: file
+          command:
+            - sh
+            - -c
+            - |
+              if [ "$APP_ENV" != "prod" ]; then
+                echo "$(date -Iseconds) level=ERROR msg=invalid-APP_ENV expected=prod actual=${APP_ENV}" >&2
+                exit 1
+              fi
+              while true; do
+                line="$(date -Iseconds) level=INFO status=healthy env=${APP_ENV} target=${LOG_TARGET}"
+                if [ "$LOG_TARGET" = "stdout" ]; then
+                  echo "$line"
+                else
+                  echo "$line" >> /tmp/app.log
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
